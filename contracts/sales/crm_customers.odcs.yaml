@@ -1,0 +1,185 @@
+# Data contract for crm_customers (standard dataset, domain sales).
+# Drafted by the accelerator's draft-data-contract from customers_2026-12-28.csv (20 rows).
+# Rules: docs/dataset-standard.md. Change it only through a pull request.
+apiVersion: v3.2.0
+kind: DataContract
+id: 4b01a6fa-f4cb-4be8-aee9-26f0d6460a50
+name: crm_customers
+version: 1.0.0
+status: draft
+domain: sales
+dataProduct: crm
+description:
+  purpose: Customer master data exported daily from the CRM.
+  usage: Customer counts, segmentation by country and activity, and joins to orders on customer_id.
+  limitations: Fictional pilot data. lifetime_value is blank for customers with no completed order.
+schema:
+- name: crm_customers
+  physicalName: standard.crm_customers
+  physicalType: table
+  logicalType: object
+  description: One row per CRM customer, upserted on customer_id.
+  quality:
+  - type: library
+    metric: rowCount
+    mustBeGreaterThan: 0
+    description: Every file has at least one row.
+  properties:
+  - name: customer_id
+    logicalType: string
+    physicalType: string
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 1
+    unique: true
+    classification: internal
+    description: CRM customer identifier (C-nnnn).
+    examples:
+    - C-0001
+    - C-0002
+    - C-0003
+    quality:
+    - type: library
+      metric: nullValues
+      mustBe: 0
+      description: Never null.
+    - type: library
+      metric: duplicateValues
+      mustBe: 0
+      description: Unique in every file.
+    customProperties:
+    - property: sourceColumn
+      value: Customer ID
+  - name: email
+    logicalType: string
+    physicalType: string
+    required: true
+    primaryKey: false
+    unique: false
+    classification: confidential
+    description: Customer email address.
+    examples:
+    - <redacted>
+    quality:
+    - type: library
+      metric: nullValues
+      mustBe: 0
+      description: Never null.
+  - name: full_name
+    logicalType: string
+    physicalType: string
+    required: true
+    primaryKey: false
+    unique: false
+    classification: confidential
+    description: Customer full name.
+    examples:
+    - <redacted>
+    quality:
+    - type: library
+      metric: nullValues
+      mustBe: 0
+      description: Never null.
+  - name: country
+    logicalType: string
+    physicalType: string
+    required: true
+    primaryKey: false
+    unique: false
+    classification: internal
+    description: Country of residence, ISO 3166-1 alpha-2 code.
+    examples:
+    - CA
+    - DE
+    - FR
+    quality:
+    - type: library
+      metric: nullValues
+      mustBe: 0
+      description: Never null.
+  - name: signup_date
+    logicalType: date
+    physicalType: date
+    required: true
+    primaryKey: false
+    unique: false
+    classification: internal
+    description: Date the customer signed up.
+    examples:
+    - '2026-01-30'
+    - '2026-02-01'
+    - '2026-02-07'
+    quality:
+    - type: library
+      metric: nullValues
+      mustBe: 0
+      description: Never null.
+  - name: lifetime_value
+    logicalType: number
+    physicalType: decimal(12,2)
+    required: false
+    primaryKey: false
+    unique: false
+    classification: internal
+    description: Total spend to date in USD; blank when the customer has no completed order.
+    examples:
+    - '205.64'
+    - '242.45'
+    - '729.83'
+  - name: is_active
+    logicalType: boolean
+    physicalType: boolean
+    required: true
+    primaryKey: false
+    unique: false
+    classification: internal
+    description: Whether the customer account is currently active.
+    examples:
+    - 'False'
+    - 'True'
+    quality:
+    - type: library
+      metric: nullValues
+      mustBe: 0
+      description: Never null.
+servers:
+- server: dev
+  type: databricks
+  environment: dev
+  catalog: dev_sales
+  schema: standard
+team:
+  name: sales-data
+  members:
+  - username: chaitu67
+    role: owner
+  - username: chaitu67
+    role: steward
+roles:
+- role: acl_dev_sales_reader
+  access: read
+- role: acl_dev_sales_writer
+  access: write
+support:
+- channel: github-issues
+  url: https://github.com/chaitu67/databricks-standard-datasets/issues
+  tool: other
+slaProperties:
+- property: frequency
+  value: 1
+  unit: d
+- property: latency
+  value: 4
+  unit: h
+customProperties:
+- property: landingPath
+  value: /Volumes/${env}_sales/landing/files/crm/customers/
+- property: fileFormat
+  value: csv
+- property: fileOptions
+  value:
+    header: 'true'
+- property: loadType
+  value: merge
+- property: schemaEvolution
+  value: fail
