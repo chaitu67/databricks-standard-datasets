@@ -1,0 +1,170 @@
+# Data contract for crm_orders (standard dataset, domain sales).
+# Drafted by the accelerator's draft-data-contract from orders_2026-12-01.csv (3 rows).
+# Rules: docs/dataset-standard.md. Change it only through a pull request.
+apiVersion: v3.2.0
+kind: DataContract
+id: 214a6f91-fc9b-43cb-a8be-91056174be13
+name: crm_orders
+version: 1.0.0
+status: draft
+domain: sales
+dataProduct: crm
+description:
+  purpose: Orders exported daily from the CRM.
+  usage: Order volumes and revenue by day; joins to crm_customers on customer_id.
+  limitations: Fictional sample data. Amounts are in USD and exclude refunds.
+schema:
+- name: crm_orders
+  physicalName: standard.crm_orders
+  physicalType: table
+  logicalType: object
+  description: One row per CRM order; a later file updates an order's status.
+  quality:
+  - type: library
+    metric: rowCount
+    mustBeGreaterThan: 0
+    description: Every file has at least one row.
+  properties:
+  - name: order_id
+    logicalType: string
+    physicalType: string
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 1
+    unique: true
+    classification: internal
+    description: CRM order identifier.
+    examples:
+    - O-1001
+    - O-1002
+    - O-1003
+    quality:
+    - type: library
+      metric: nullValues
+      mustBe: 0
+      description: Never null.
+    - type: library
+      metric: duplicateValues
+      mustBe: 0
+      description: Unique in every file.
+    customProperties:
+    - property: sourceColumn
+      value: Order ID
+  - name: customer_id
+    logicalType: string
+    physicalType: string
+    required: true
+    primaryKey: false
+    unique: false
+    classification: internal
+    description: CRM customer identifier of the buyer (crm_customers.customer_id).
+    examples:
+    - C-0001
+    - C-0002
+    - C-0003
+    quality:
+    - type: library
+      metric: nullValues
+      mustBe: 0
+      description: Never null.
+    customProperties:
+    - property: sourceColumn
+      value: Customer ID
+  - name: order_date
+    logicalType: date
+    physicalType: date
+    required: true
+    primaryKey: false
+    unique: false
+    classification: internal
+    description: Date the order was placed.
+    examples:
+    - '2026-12-01'
+    quality:
+    - type: library
+      metric: nullValues
+      mustBe: 0
+      description: Never null.
+    customProperties:
+    - property: sourceColumn
+      value: Order Date
+  - name: amount
+    logicalType: number
+    physicalType: decimal(12,2)
+    required: true
+    primaryKey: false
+    unique: false
+    classification: internal
+    description: Order total in USD.
+    examples:
+    - '15.25'
+    - '75.0'
+    - '120.5'
+    quality:
+    - type: library
+      metric: nullValues
+      mustBe: 0
+      description: Never null.
+    customProperties:
+    - property: sourceColumn
+      value: Amount
+  - name: status
+    logicalType: string
+    physicalType: string
+    required: true
+    primaryKey: false
+    unique: false
+    classification: internal
+    description: Order status, e.g. pending or shipped.
+    examples:
+    - pending
+    - shipped
+    quality:
+    - type: library
+      metric: nullValues
+      mustBe: 0
+      description: Never null.
+    customProperties:
+    - property: sourceColumn
+      value: Status
+servers:
+- server: dev
+  type: databricks
+  environment: dev
+  catalog: dev_sales
+  schema: standard
+team:
+  name: sales-data
+  members:
+  - username: chaitu67
+    role: owner
+  - username: chaitu67
+    role: steward
+roles:
+- role: acl_dev_sales_reader
+  access: read
+- role: acl_dev_sales_writer
+  access: write
+support:
+- channel: github-issues
+  url: https://github.com/chaitu67/databricks-standard-datasets/issues
+  tool: other
+slaProperties:
+- property: frequency
+  value: 1
+  unit: d
+- property: latency
+  value: 4
+  unit: h
+customProperties:
+- property: landingPath
+  value: /Volumes/${env}_sales/landing/files/crm/orders/
+- property: fileFormat
+  value: csv
+- property: fileOptions
+  value:
+    header: 'true'
+- property: loadType
+  value: merge
+- property: schemaEvolution
+  value: fail
