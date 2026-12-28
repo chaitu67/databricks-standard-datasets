@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
-# Smoke test a deployed environment: land each fixture under tests/smoke/ in the real landing
-# volume, wait for the loader job (file-arrival trigger) to process it, and check that it ended
-# where the fixture says.
+# Smoke test a deployed environment: land each dataset's smoke fixtures in the real landing
+# volume, wait for that dataset's job (file-arrival trigger) to process them, and check that each
+# ended where the fixture says.
 #
 #   scripts/smoke.sh ENV
 #
-# Fixtures: tests/smoke/<domain>/<source>/<dataset>/<loaded|rejected>/<file>. Each is landed as
-# smoke_<run>_<file>, so runs never collide, in /Volumes/<ENV>_<domain>/landing/files/<source>/<dataset>/.
+# Fixtures: datasets/<domain>/<table>/smoke/<loaded|rejected>/<file>, for deployed datasets (the
+# folder has a job.yml). Each is landed as smoke_<run>_<file>, so runs never collide, in the
+# folder the dataset's job.yml triggers on (/Volumes/<ENV>_<domain>/landing/files/<source>/<dataset>/).
 # "loaded" fixtures must load (any rows merged are real rows in that environment: keep them
 # fictional and idempotent); "rejected" fixtures must be rejected, with a reason file.
 #
@@ -17,29 +18,36 @@ set -euo pipefail
 
 ENV_NAME="${1:?usage: smoke.sh ENV}"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-FIXTURES="$ROOT/tests/smoke"
+DATASETS="$ROOT/datasets"
 TIMEOUT="${SMOKE_TIMEOUT:-900}"
 RUN="${GITHUB_RUN_ID:-$(date -u +%Y%m%d%H%M%S)}"
 
 [[ "$ENV_NAME" =~ ^[a-z][a-z0-9]*$ ]] || { echo "Error: ENV must be lower case, e.g. dev" >&2; exit 1; }
 
 shopt -s nullglob
-cases=("$FIXTURES"/*/*/*/loaded/* "$FIXTURES"/*/*/*/rejected/*)
+cases=("$DATASETS"/*/*/smoke/loaded/* "$DATASETS"/*/*/smoke/rejected/*)
 if [ ${#cases[@]} -eq 0 ]; then
-  echo "no smoke fixtures under tests/smoke/; nothing to test"
+  echo "no smoke fixtures under datasets/*/*/smoke/; nothing to test"
   exit 0
 fi
 
 # One entry per case: "<expect>|<volume folder for this dataset>|<landed name>"
 pending=()
 for f in "${cases[@]}"; do
-  rel="${f#"$FIXTURES"/}"
-  IFS=/ read -r domain source dataset expect file <<<"$rel"
+  rel="${f#"$DATASETS"/}"
+  IFS=/ read -r domain table _ expect file <<<"$rel"
+  job="$DATASETS/$domain/$table/job.yml"
+  [ -f "$job" ] || { echo "skip     $domain/$table/smoke/$expect/$file (not deployed: no job.yml)"; continue; }
+  # The trigger folder, e.g. /Volumes/${var.env}_sales/landing/files/crm/customers/
+  url="$(sed -n 's|^ *url: *||p' "$job" | head -n 1)"
+  ds="${url#*/landing/files/}"
+  ds="${ds%/}"
+  [ -n "$ds" ] && [ "$ds" != "$url" ] || { echo "Error: no file_arrival url in $job" >&2; exit 1; }
   vol="dbfs:/Volumes/${ENV_NAME}_${domain}/landing/files"
   name="smoke_${RUN}_${file}"
-  databricks fs cp "$f" "$vol/$source/$dataset/$name" >/dev/null
-  echo "landed   $source/$dataset/$name (expect $expect)"
-  pending+=("$expect|$vol|$source/$dataset|$name")
+  databricks fs cp "$f" "$vol/$ds/$name" >/dev/null
+  echo "landed   $domain/$table: $ds/$name (expect $expect)"
+  pending+=("$expect|$vol|$ds|$name")
 done
 
 # Where did a landed file end up? Prints "<archive|rejected> <date folder>", or nothing yet.
