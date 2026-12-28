@@ -1,0 +1,2 @@
+Customer ID,email,full_name,country,signup_date,lifetime_value,is_active
+C-9998,smoke.bad@example.com,Smoke Bad,US,not-a-date,0.00,false
